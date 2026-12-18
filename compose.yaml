@@ -109,6 +109,10 @@ services:
       SIGNING_DEV_SELF_SIGNED: "false"
       # Le CA di cui ci si fida nella verifica dei DCC: certificati .crt/.pem/.cer.
       SIGNING_TRUST_ANCHORS: /app/trust
+      # Rodaggio: l'amministratore corregge ed elimina ruoli, verifiche intermedie e numeri di
+      # serie dei campioni, che in esercizio restano immutabili. Va messo a "false" prima di
+      # emettere certificati veri; ogni correzione resta comunque nel registro delle azioni.
+      METROLOGY_RUN_IN: "true"
     volumes:
       - /home/measurestream/metrology/trust:/app/trust:ro
     secrets:
@@ -332,6 +336,17 @@ services:
     restart: unless-stopped
     depends_on:
       - kafka
+
+    # L'unico servizio che deve risolvere un nome fuori da Docker: il broker MQTT di TTN.
+    # Senza queste due righe eredita il resolver dell'host, che Tailscale sostituisce con
+    # 100.100.100.100; Docker lo considera un resolver interno e non lo passa al container,
+    # che resta con «NO EXTERNAL NAMESERVERS DEFINED» e non risolve piu' niente. Il task del
+    # connettore muore con UnknownHostException e **non ritenta**: resta FAILED finche'
+    # qualcuno lo riavvia, mentre il connettore continua a dichiararsi RUNNING. E' il guasto
+    # dell'11 dicembre 2026, iniziato il 4 dicembre alle 13:42 e passato sette giorni inosservato.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
 
     environment:
       CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
